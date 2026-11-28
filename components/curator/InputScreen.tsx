@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_PLAYLIST_ITEMS, playlistIdFromUrl } from "@/lib/playlistUrl";
 
 const LIST_PLACEHOLDER = `조선힙합
 - 답정너
@@ -31,6 +32,7 @@ const LIST_PLACEHOLDER = `조선힙합
 
 const MIN_COUNT = 1;
 const MAX_COUNT = 50;
+const DEFAULT_PLAYLIST_COUNT = 20;
 
 type Props = {
   query: string;
@@ -39,6 +41,8 @@ type Props = {
   onCountChange: (v: number) => void;
   onGenerateList: () => Promise<void>;
   onSubmitUrl: (url: string) => Promise<void>;
+  /** Playlist URLs load the top `count` videos for review instead of converting one. */
+  onSubmitPlaylist: (url: string, count: number) => Promise<void>;
   /** Pasted song list, preserved across "입력 수정". */
   listText: string;
   onListTextChange: (v: string) => void;
@@ -53,9 +57,9 @@ type Props = {
   errorMessage?: string;
 };
 
-function clampCount(raw: number): number {
+function clampCount(raw: number, max = MAX_COUNT): number {
   if (Number.isNaN(raw)) return MIN_COUNT;
-  return Math.max(MIN_COUNT, Math.min(MAX_COUNT, Math.floor(raw)));
+  return Math.max(MIN_COUNT, Math.min(max, Math.floor(raw)));
 }
 
 export function InputScreen({
@@ -65,6 +69,7 @@ export function InputScreen({
   onCountChange,
   onGenerateList,
   onSubmitUrl,
+  onSubmitPlaylist,
   listText,
   onListTextChange,
   onMatchList,
@@ -75,6 +80,8 @@ export function InputScreen({
 }: Props) {
   const [url, setUrl] = useState("");
   const [submittingUrl, setSubmittingUrl] = useState(false);
+  const [playlistCount, setPlaylistCount] = useState(DEFAULT_PLAYLIST_COUNT);
+  const isPlaylist = playlistIdFromUrl(url) !== null;
 
   const queryTrimmed = query.trim();
   const busy = disabled || generating || matching || submittingUrl;
@@ -104,7 +111,8 @@ export function InputScreen({
     if (!canSubmitUrl) return;
     setSubmittingUrl(true);
     try {
-      await onSubmitUrl(url.trim());
+      if (isPlaylist) await onSubmitPlaylist(url.trim(), playlistCount);
+      else await onSubmitUrl(url.trim());
     } finally {
       setSubmittingUrl(false);
     }
@@ -219,6 +227,9 @@ export function InputScreen({
         <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
           URL로 받기
         </div>
+        <p className="text-sm text-muted-foreground">
+          재생목록 URL(&amp;list=…)을 넣으면 위에서부터 원하는 곡 수만큼 불러옵니다.
+        </p>
 
         <div className="flex flex-col gap-3 md:flex-row md:items-end">
           <div className="flex-1 space-y-1">
@@ -233,9 +244,30 @@ export function InputScreen({
               aria-invalid={urlInvalid || undefined}
             />
           </div>
+          {isPlaylist && (
+            <div className="space-y-1">
+              <Label htmlFor="curator-playlist-count">상위 곡 수 ({MIN_COUNT}–{MAX_PLAYLIST_ITEMS})</Label>
+              <Input
+                id="curator-playlist-count"
+                type="number"
+                min={MIN_COUNT}
+                max={MAX_PLAYLIST_ITEMS}
+                className="w-24"
+                value={playlistCount}
+                onChange={(e) => setPlaylistCount(clampCount(Number(e.target.value), MAX_PLAYLIST_ITEMS))}
+                disabled={urlDisabled}
+              />
+            </div>
+          )}
           <Button type="submit" variant="outline" disabled={!canSubmitUrl}>
-            {submittingUrl ? <Spinner data-icon="inline-start" /> : <RiDownloadLine data-icon="inline-start" />}
-            변환
+            {submittingUrl ? (
+              <Spinner data-icon="inline-start" />
+            ) : isPlaylist ? (
+              <RiPlayListLine data-icon="inline-start" />
+            ) : (
+              <RiDownloadLine data-icon="inline-start" />
+            )}
+            {isPlaylist ? "목록 불러오기" : "변환"}
           </Button>
         </div>
       </form>

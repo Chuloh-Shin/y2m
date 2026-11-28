@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import {
   generateSongList,
   getJobStatus,
+  listPlaylist,
   matchSongList,
   startPlaylistConversion,
   startUrlConversion,
@@ -33,7 +34,8 @@ export function CuratorApp() {
   // List-mode state. `source` says which input produced the current list.
   const [songs, setSongs] = useState<Song[]>([]);
   const [requestedCount, setRequestedCount] = useState(0);
-  const [source, setSource] = useState<"taste" | "paste">("taste");
+  const [source, setSource] = useState<"taste" | "paste" | "playlist">("taste");
+  const [playlistTitle, setPlaylistTitle] = useState("");
   const [unmatched, setUnmatched] = useState<string[]>([]);
   const [generating, setGenerating] = useState(false);
   const [listError, setListError] = useState<string | undefined>(undefined);
@@ -131,6 +133,31 @@ export function CuratorApp() {
     setMode({ kind: "progress", jobId: result.jobId });
   }, []);
 
+  const handleSubmitPlaylist = useCallback(async (url: string, n: number) => {
+    setListError(undefined);
+    const result = await listPlaylist(url, n);
+    if (!result.ok) {
+      toast.error(
+        result.reason === "invalid"
+          ? "재생목록 URL이 아닙니다"
+          : "재생목록을 불러오지 못했습니다. 공개 재생목록인지 확인해주세요.",
+      );
+      return;
+    }
+    if (result.songs.length === 0) {
+      toast.error("재생목록에 받을 수 있는 영상이 없습니다");
+      return;
+    }
+    setSongs(result.songs);
+    // Deleted/private videos are skipped, not "unmatched": only flag a
+    // shortfall when the playlist itself is shorter than asked.
+    setRequestedCount(result.songs.length);
+    setSource("playlist");
+    setPlaylistTitle(result.title);
+    setUnmatched([]);
+    setMode({ kind: "list" });
+  }, []);
+
   const handleEditInput = useCallback(() => {
     setMode({ kind: "input" });
     setListError(undefined);
@@ -154,7 +181,13 @@ export function CuratorApp() {
   if (mode.kind === "list") {
     return (
       <ListConfirmScreen
-        query={source === "paste" ? `붙여넣은 목록 ${requestedCount}곡` : query}
+        query={
+          source === "paste"
+            ? `붙여넣은 목록 ${requestedCount}곡`
+            : source === "playlist"
+              ? `${playlistTitle || "재생목록"} — 상위 ${songs.length}곡`
+              : query
+        }
         songs={songs}
         requested={requestedCount}
         unmatched={source === "paste" ? unmatched : undefined}
@@ -185,6 +218,7 @@ export function CuratorApp() {
       onCountChange={setCount}
       onGenerateList={handleGenerateList}
       onSubmitUrl={handleSubmitUrl}
+      onSubmitPlaylist={handleSubmitPlaylist}
       listText={listText}
       onListTextChange={setListText}
       onMatchList={handleMatchList}

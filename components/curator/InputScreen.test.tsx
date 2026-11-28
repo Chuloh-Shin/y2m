@@ -13,6 +13,7 @@ function renderInput(over: Override = {}) {
     onCountChange: vi.fn(),
     onGenerateList: vi.fn().mockResolvedValue(undefined),
     onSubmitUrl: vi.fn().mockResolvedValue(undefined),
+    onSubmitPlaylist: vi.fn().mockResolvedValue(undefined),
     listText: "",
     onListTextChange: vi.fn(),
     onMatchList: vi.fn().mockResolvedValue(undefined),
@@ -27,6 +28,40 @@ function renderInput(over: Override = {}) {
 
 describe("InputScreen", () => {
   describe("URL mode (Task 2)", () => {
+    const PLAYLIST =
+      "https://www.youtube.com/watch?v=yXQViqx6GMY&list=PLWUXmX2htJ7OzJNLeLuw6_Q-AJDzcJ_R2";
+
+    it("offers 목록 불러오기 with a top-N count for a playlist URL", async () => {
+      const user = userEvent.setup();
+      const { props } = renderInput();
+      await user.type(screen.getByLabelText(/YouTube 영상 URL/), PLAYLIST);
+      expect(screen.queryByRole("button", { name: /변환/ })).not.toBeInTheDocument();
+      const countInput = screen.getByLabelText(/상위 곡 수/);
+      expect(countInput).toHaveValue(20);
+      fireEvent.change(countInput, { target: { value: "30" } });
+      await user.click(screen.getByRole("button", { name: /목록 불러오기/ }));
+      expect(props.onSubmitPlaylist).toHaveBeenCalledWith(PLAYLIST, 30);
+      expect(props.onSubmitUrl).not.toHaveBeenCalled();
+    });
+
+    it("caps the playlist count at 100", async () => {
+      const user = userEvent.setup();
+      renderInput();
+      await user.type(screen.getByLabelText(/YouTube 영상 URL/), PLAYLIST);
+      const countInput = screen.getByLabelText(/상위 곡 수/);
+      fireEvent.change(countInput, { target: { value: "100" } });
+      expect(countInput).toHaveValue(100);
+      fireEvent.change(countInput, { target: { value: "150" } });
+      expect(countInput).toHaveValue(100);
+    });
+
+    it("hides the count for a single-video URL", async () => {
+      const user = userEvent.setup();
+      renderInput();
+      await user.type(screen.getByLabelText(/YouTube 영상 URL/), "https://www.youtube.com/watch?v=abc");
+      expect(screen.queryByLabelText(/상위 곡 수/)).not.toBeInTheDocument();
+    });
+
     it("renders the URL field and 변환 button", () => {
       renderInput();
       expect(screen.getByLabelText(/YouTube 영상 URL/)).toBeInTheDocument();

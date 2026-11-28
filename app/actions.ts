@@ -18,6 +18,7 @@ import {
   isRecencyQuery,
 } from "@/lib/llm";
 import { enrichWithGenres, fetchMelonChart } from "@/lib/melon";
+import { fetchPlaylist, MAX_PLAYLIST_ITEMS, playlistIdFromUrl } from "@/lib/playlist";
 import { parseSongList, searchQueryFor } from "@/lib/songlist";
 import { searchTopMatch } from "@/lib/youtube";
 import type { JobStatus, Song, SongJobItem } from "@/types/song";
@@ -239,4 +240,21 @@ export async function matchSongList(text: string): Promise<MatchSongListResult> 
     unmatched: seeds.filter((_, i) => !matched[i]).map(searchQueryFor),
     truncated,
   };
+}
+
+export type ListPlaylistResult =
+  | { ok: true; title: string; songs: Song[]; requested: number }
+  | { ok: false; reason: "invalid" | "failed" };
+
+/** The top `count` videos of a YouTube playlist, in playlist order. */
+export async function listPlaylist(url: string, count: number): Promise<ListPlaylistResult> {
+  const listId = playlistIdFromUrl(url ?? "");
+  if (!listId) return { ok: false, reason: "invalid" };
+  const n = Math.max(1, Math.min(MAX_PLAYLIST_ITEMS, Math.floor(count) || 1));
+  try {
+    const { title, songs } = await fetchPlaylist(listId, n);
+    return { ok: true, title, songs, requested: n };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
 }
