@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import type { Song } from "@/types/song";
 
-import { MAX_PLAYLIST_ITEMS } from "./playlistUrl";
 import { cleanVideoTitle } from "./title";
 
 export { MAX_PLAYLIST_ITEMS, playlistIdFromUrl } from "./playlistUrl";

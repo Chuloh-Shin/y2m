@@ -26,6 +26,32 @@ describe("ProgressScreen", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("변환 진행");
   });
 
+  it("names the folder the files were actually saved to", () => {
+    const j = job(
+      [
+        makeItem("done", { filePath: "C:\\매장음악\\20261128\\Wham! - Last Christmas.mp3" }),
+        makeItem("done", { filePath: "C:\\매장음악\\20261128\\Sia - Snowman.mp3" }),
+        makeItem("failed"),
+      ],
+      true,
+    );
+    render(<ProgressScreen job={j} onReset={vi.fn()} />);
+    expect(screen.getByText("mp3 파일은 C:\\매장음악\\20261128 에 저장되었습니다.")).toBeInTheDocument();
+    expect(screen.queryByText(/Downloads/)).not.toBeInTheDocument();
+  });
+
+  it("lists both folders when a job crosses the day rollover", () => {
+    const j = job(
+      [
+        makeItem("done", { filePath: "C:\\매장음악\\20261128\\a.mp3" }),
+        makeItem("done", { filePath: "C:\\매장음악\\20261129\\b.mp3" }),
+      ],
+      true,
+    );
+    render(<ProgressScreen job={j} onReset={vi.fn()} />);
+    expect(screen.getByText(/20261128, C:\\매장음악\\20261129 에 저장/)).toBeInTheDocument();
+  });
+
   it("shows '변환 완료' header when all items terminal", () => {
     const j = job([makeItem("done")], true);
     render(<ProgressScreen job={j} onReset={vi.fn()} />);

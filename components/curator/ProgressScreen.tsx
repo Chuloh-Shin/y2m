@@ -12,6 +12,12 @@ type Props = {
   onReset: () => void;
 };
 
+/** Folder part of a Windows or POSIX path. */
+function folderOf(filePath: string): string {
+  const i = Math.max(filePath.lastIndexOf("\\"), filePath.lastIndexOf("/"));
+  return i > 0 ? filePath.slice(0, i) : filePath;
+}
+
 export function ProgressScreen({ job, onReset }: Props) {
   const completed = job.items.filter((it) => it.status === "done").length;
   const failed = job.items.filter((it) => it.status === "failed").length;
@@ -19,6 +25,15 @@ export function ProgressScreen({ job, onReset }: Props) {
   const total = job.items.length;
   const terminated = job.terminated;
   const percent = total === 0 ? 0 : Math.round(((completed + failed) / total) * 100);
+  // The folder comes from where the server actually copied each file, so it
+  // follows DOWNLOAD_DIR and its date rollover (a job crossing it may use two).
+  const savedDirs = [
+    ...new Set(
+      job.items
+        .filter((it) => it.status === "done" && it.filePath)
+        .map((it) => folderOf(it.filePath!)),
+    ),
+  ];
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-6">
@@ -34,7 +49,9 @@ export function ProgressScreen({ job, onReset }: Props) {
         </div>
         {terminated && completed > 0 && (
           <p className="text-xs text-muted-foreground">
-            mp3 파일은 사용자 폴더의 Downloads에 저장되었습니다.
+            {savedDirs.length > 0
+              ? `mp3 파일은 ${savedDirs.join(", ")} 에 저장되었습니다.`
+              : "mp3 파일이 저장되었습니다."}
           </p>
         )}
       </header>
