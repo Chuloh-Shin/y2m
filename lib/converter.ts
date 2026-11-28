@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import { cleanVideoTitle } from "./title";
 
 const YT_DLP = process.env.YT_DLP_PATH || "yt-dlp";
 const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
@@ -118,8 +119,11 @@ export async function convertToMp3(
           return;
         }
         const filePath = path.join(jobDir, mp3);
-        onProgress?.({ phase: "done", filePath, fileName: mp3 });
-        resolve({ filePath, fileName: mp3 });
+        // Saved name drops "(Official Video)"-style tails; the temp file keeps
+        // yt-dlp's name, the copy into the download folder uses this one.
+        const fileName = `${cleanVideoTitle(mp3.slice(0, -4))}.mp3`;
+        onProgress?.({ phase: "done", filePath, fileName });
+        resolve({ filePath, fileName });
       } catch (err) {
         reject(err);
       }
