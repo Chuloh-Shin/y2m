@@ -45,6 +45,10 @@ describe("filterRecent", () => {
     expect(filterRecent(songs, now).some((e) => e.title === "Unknown")).toBe(true);
   });
 
+  it("drops undated songs when keepUndated is false (genre lists)", () => {
+    expect(filterRecent(songs, now, 6, false).map((e) => e.title)).toEqual(["With"]);
+  });
+
   it("honours a custom window", () => {
     expect(filterRecent(songs, now, 12).map((e) => e.title)).toEqual([
       "With",

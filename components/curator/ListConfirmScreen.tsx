@@ -17,6 +17,11 @@ type Props = {
   songs: Song[];
   /** Number the user asked for. If `> songs.length`, some matches were dropped. */
   requested: number;
+  /**
+   * How many songs the recommender proposed before YouTube matching. Omit
+   * when every requested song was searched (pasted list, playlist).
+   */
+  suggested?: number;
   /** Names of the dropped songs, when known (pasted-list mode). */
   unmatched?: string[];
   regenerating: boolean;
@@ -30,13 +35,18 @@ export function ListConfirmScreen({
   query,
   songs,
   requested,
+  suggested,
   unmatched,
   regenerating,
   onStartDownload,
   onRegenerate,
   onEditInput,
 }: Props) {
-  const droppedCount = Math.max(0, requested - songs.length);
+  // Two different shortfalls: the model found fewer fitting songs than asked
+  // (shortfall), and some of those had no YouTube match (droppedCount).
+  const suggestedCount = Math.min(requested, suggested ?? requested);
+  const shortfall = requested - suggestedCount;
+  const droppedCount = Math.max(0, suggestedCount - songs.length);
   const [trackedSongs, setTrackedSongs] = useState(songs);
   const [checkedMask, setCheckedMask] = useState<boolean[]>(() =>
     new Array(songs.length).fill(true),
@@ -84,9 +94,14 @@ export function ListConfirmScreen({
             {" · "}썸네일·링크로 미리 들어보고 빼고 싶은 곡은 체크 해제
           </span>
         </p>
+        {shortfall > 0 && (
+          <p className="text-xs text-muted-foreground">
+            요청한 {requested}곡 중 취향에 맞는 곡을 {suggestedCount}곡만 찾았습니다.
+          </p>
+        )}
         {droppedCount > 0 && (
           <p className="text-xs text-muted-foreground">
-            요청한 {requested}곡 중 {droppedCount}곡은 YouTube에서 매칭을 찾지 못해 목록에서 제외했습니다
+            {shortfall > 0 ? `찾은 ${suggestedCount}곡` : `요청한 ${requested}곡`} 중 {droppedCount}곡은 YouTube에서 매칭을 찾지 못해 목록에서 제외했습니다
             {unmatched && unmatched.length > 0 ? `: ${unmatched.join(", ")}` : "."}
           </p>
         )}

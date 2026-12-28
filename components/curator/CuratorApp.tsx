@@ -34,6 +34,7 @@ export function CuratorApp() {
   // List-mode state. `source` says which input produced the current list.
   const [songs, setSongs] = useState<Song[]>([]);
   const [requestedCount, setRequestedCount] = useState(0);
+  const [suggestedCount, setSuggestedCount] = useState<number | undefined>(undefined);
   const [source, setSource] = useState<"taste" | "paste" | "playlist">("taste");
   const [playlistTitle, setPlaylistTitle] = useState("");
   const [unmatched, setUnmatched] = useState<string[]>([]);
@@ -84,6 +85,7 @@ export function CuratorApp() {
       }
       setSongs(result.songs);
       setRequestedCount(result.requested);
+      setSuggestedCount(result.suggested);
       setSource("taste");
       setUnmatched([]);
       setMode({ kind: "list" });
@@ -190,6 +192,7 @@ export function CuratorApp() {
         }
         songs={songs}
         requested={requestedCount}
+        suggested={source === "taste" ? suggestedCount : undefined}
         unmatched={source === "paste" ? unmatched : undefined}
         regenerating={generating}
         onStartDownload={handleStartDownload}

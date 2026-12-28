@@ -16,8 +16,14 @@ import {
   filterRecent,
   generateSongList as generateSongListFromLlm,
   isRecencyQuery,
+  RECENT_MONTHS,
 } from "@/lib/llm";
-import { enrichWithGenres, fetchMelonChart } from "@/lib/melon";
+import {
+  enrichWithGenres,
+  fetchMelonChart,
+  fetchMelonGenreSongs,
+  mergeCandidates,
+} from "@/lib/melon";
 import { fetchPlaylist, MAX_PLAYLIST_ITEMS, playlistIdFromUrl } from "@/lib/playlist";
 import { parseSongList, searchQueryFor } from "@/lib/songlist";
 import { searchTopMatch } from "@/lib/youtube";
@@ -154,13 +160,29 @@ async function runPlaylistConversion(jobId: string) {
  * which keeps Melon requests down.
  */
 async function prepareChartCandidates(query: string) {
-  const chart = await fetchMelonChart();
-  const candidates = isRecencyQuery(query) ? filterRecent(chart, new Date()) : chart;
+  // Either source may fail on its own; the other still gives candidates.
+  const [chart, genreSongs] = await Promise.all([
+    fetchMelonChart().catch(() => []),
+    fetchMelonGenreSongs().catch(() => []),
+  ]);
+  const now = new Date();
+  const recent = isRecencyQuery(query);
+  const candidates = mergeCandidates(
+    recent ? filterRecent(chart, now) : chart,
+    recent ? filterRecent(genreSongs, now, RECENT_MONTHS, false) : genreSongs,
+  );
+  if (candidates.length === 0) return undefined;
   return enrichWithGenres(candidates);
 }
 
 export type GenerateSongListResult =
-  | { ok: true; songs: Song[]; requested: number }
+  | {
+      ok: true;
+      songs: Song[];
+      requested: number;
+      /** Songs the model proposed before YouTube matching (≤ requested). */
+      suggested: number;
+    }
   | { ok: false; reason: "llm-failed" | "invalid-input" };
 
 export async function generateSongList(
@@ -192,7 +214,12 @@ export async function generateSongList(
     );
     // Drop entries that have no usable YouTube URL — they cannot be converted.
     // requested is preserved so the UI can tell the user when matches < N.
-    return { ok: true, songs: songs.filter((s) => s.youtubeUrl), requested: n };
+    return {
+      ok: true,
+      songs: songs.filter((s) => s.youtubeUrl),
+      requested: n,
+      suggested: seeds.length,
+    };
   } catch {
     return { ok: false, reason: "llm-failed" };
   }

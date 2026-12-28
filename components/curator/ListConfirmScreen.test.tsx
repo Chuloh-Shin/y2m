@@ -171,6 +171,19 @@ describe("ListConfirmScreen", () => {
     expect(screen.getByText(/요청한 10곡 중 3곡은.*매칭.*제외/)).toBeInTheDocument();
   });
 
+  it("says the recommender found too few songs instead of blaming YouTube", () => {
+    // The case from the field: 50 asked, 7 suggested, all 7 matched.
+    renderList({ songs: makeSongs(7), requested: 50, suggested: 7 });
+    expect(screen.getByText("요청한 50곡 중 취향에 맞는 곡을 7곡만 찾았습니다.")).toBeInTheDocument();
+    expect(screen.queryByText(/YouTube에서 매칭/)).not.toBeInTheDocument();
+  });
+
+  it("reports both shortfalls separately", () => {
+    renderList({ songs: makeSongs(6), requested: 50, suggested: 8 });
+    expect(screen.getByText(/취향에 맞는 곡을 8곡만 찾았습니다/)).toBeInTheDocument();
+    expect(screen.getByText(/찾은 8곡 중 2곡은 YouTube에서 매칭을 찾지 못해/)).toBeInTheDocument();
+  });
+
   it("hides the dropped-items notice when requested matches songs.length", () => {
     renderList({ songs: makeSongs(5), requested: 5 });
     expect(screen.queryByText(/매칭.*제외/)).not.toBeInTheDocument();

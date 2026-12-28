@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMelonChart, parseSongGenre } from "./melon";
+import { mergeCandidates, parseMelonChart, parseSongGenre } from "./melon";
 
 function row(
   rank: number,
@@ -87,5 +87,70 @@ describe("parseSongGenre", () => {
 
   it("returns undefined when there is no genre field", () => {
     expect(parseSongGenre("<dt>발매일</dt><dd>2026.11.03</dd>")).toBeUndefined();
+  });
+});
+
+// Genre-list rows (song_listPaging.htm) are a bare <tr> with the song id
+// only in goSongDetail(), as captured from Melon on 2026-12-29.
+const genreRow = (rank: number, songId: string, title: string, artist: string, stamp?: string) => `<tr>
+  <td><div class="wrap t_right"><input type="checkbox" title="${title} 곡 선택" class="input_check "  name="input_check" value="${songId}"></div></td>
+  <td><div class="wrap t_center"><span class="rank ">${rank}</span><span class="none">위</span></div></td>
+  <td><div class="wrap"><a href="javascript:melon.link.goAlbumDetail('1');" class="image_typeAll">
+    <img src="https://cdnimg.melon.co.kr/cm2/album/images/159/55/086/15955086${stamp ? `_${stamp}` : ""}_500.jpg/melon/resize/120"/></a></div></td>
+  <td><div class="wrap"><a href="javascript:melon.link.goSongDetail('${songId}');" title="${title} 곡정보" class="btn button_icons type03 song_info"><span class="none">곡정보</span></a></div></td>
+  <td><div class="wrap"><div class="wrap_song_info">
+    <div class="ellipsis rank01"><span><a href="javascript:melon.play.playSong('1',${songId});" title="${title} 재생">${title}</a></span></div><br>
+    <div class="ellipsis rank02">${a(artist)}<span class="checkEllipsis" style="display:none">${a(artist)}</span></div>
+  </div></div></td>
+</tr>`;
+
+describe("parseMelonChart on a genre list", () => {
+  const html = `<table><thead><tr><th>순위</th></tr></thead><tbody>
+    ${genreRow(1, "4277838", "연애의 조건 (Love Options)", "베스티")}
+    ${genreRow(2, "604427779", "Gravity", "더보이즈 (THE BOYZ)", "20261223173016")}
+  </tbody></table>`;
+
+  it("reads bare <tr> rows, skipping the header row", () => {
+    expect(parseMelonChart(html)).toEqual([
+      { rank: 1, title: "연애의 조건 (Love Options)", artist: "베스티", songId: "4277838" },
+      {
+        rank: 2,
+        title: "Gravity",
+        artist: "더보이즈 (THE BOYZ)",
+        songId: "604427779",
+        releasedOn: "2026-12-23",
+      },
+    ]);
+  });
+});
+
+describe("mergeCandidates", () => {
+  const chart = [
+    { rank: 1, title: "With", artist: "RESCENE", songId: "1" },
+    { rank: 7, title: "NEON", artist: "A2O", songId: "2" },
+  ];
+  const dance = [
+    { rank: 1, title: "NEON", artist: "A2O", songId: "2", genre: "댄스" },
+    { rank: 2, title: "BAD", artist: "X", songId: "3", genre: "댄스" },
+  ];
+
+  it("keeps chart songs first, drops repeats, and renumbers 1..n", () => {
+    expect(mergeCandidates(chart, dance).map((e) => [e.rank, e.title])).toEqual([
+      [1, "With"],
+      [2, "NEON"],
+      [3, "BAD"],
+    ]);
+  });
+
+  it("takes a genre from a later copy of the same song", () => {
+    expect(mergeCandidates(chart, dance)[1].genre).toBe("댄스");
+  });
+
+  it("matches repeats by title and artist when there is no songId", () => {
+    const merged = mergeCandidates(
+      [{ rank: 1, title: "With", artist: "RESCENE" }],
+      [{ rank: 1, title: "with", artist: "rescene", genre: "댄스" }],
+    );
+    expect(merged).toHaveLength(1);
   });
 });

@@ -58,17 +58,20 @@ export function isRecencyQuery(query: string): boolean {
 
 /**
  * Drop chart songs released more than `months` before `now`.
- * Songs with an unknown release date are kept — we cannot prove they are old.
+ * By default songs with an unknown release date are kept — we cannot prove
+ * they are old. Pass `keepUndated: false` for genre lists, where undated
+ * entries are mostly old catalog (album art from before Melon added dates).
  */
 export function filterRecent(
   chart: ChartEntry[],
   now: Date,
   months = RECENT_MONTHS,
+  keepUndated = true,
 ): ChartEntry[] {
   const cutoff = new Date(now);
   cutoff.setMonth(cutoff.getMonth() - months);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
-  return chart.filter((e) => !e.releasedOn || e.releasedOn >= cutoffStr);
+  return chart.filter((e) => (e.releasedOn ? e.releasedOn >= cutoffStr : keepUndated));
 }
 
 /**
@@ -121,15 +124,17 @@ async function selectFromChart(
 ): Promise<SongSeed[]> {
   const list = chart.map(formatChartLine).join("\n");
   const prompt = [
-    "아래는 지금 이 순간의 멜론 실시간 차트입니다. 대괄호 안은 [멜론 공식 장르, 발매월]입니다.",
+    "아래는 멜론 실시간 차트와 멜론 장르별 인기곡에서 모은 지금 인기 있는 곡 후보입니다.",
+    "앞 번호는 후보 번호이고, 앞쪽일수록 지금 더 많이 듣는 곡입니다. 대괄호 안은 [멜론 공식 장르, 발매월]입니다.",
     list,
     "",
     `사용자 취향: "${query}"`,
-    `위 차트에서 취향에 맞는 곡을 최대 ${count}개 골라, 잘 맞는 순서대로 순위 번호(rank) 배열로만 답하세요.`,
+    `위 후보에서 취향에 맞는 곡을 최대 ${count}개 골라, 잘 맞는 순서대로 후보 번호 배열로만 답하세요.`,
+    "취향에 맞는 곡이 충분하면 요청한 개수를 채우세요.",
     "취향에 장르 조건(예: 댄스, 발라드, 힙합)이 있으면 대괄호 안의 공식 장르를 기준으로 엄격히 지키세요. 아티스트 이미지로 장르를 추측하지 마세요.",
     `한 아티스트의 곡은 최대 ${MAX_PER_ARTIST}곡까지만 고르세요.`,
     "분위기·대상(연령/성별 등) 조건도 지키고, 맞지 않는 곡은 개수를 채우려고 억지로 넣지 마세요.",
-    "차트에 취향과 맞는 곡이 하나도 없으면 빈 배열 []을 반환하세요.",
+    "후보에 취향과 맞는 곡이 하나도 없으면 빈 배열 []을 반환하세요.",
   ].join("\n");
 
   const response = await ai.models.generateContent({
