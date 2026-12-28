@@ -1,16 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RiHistoryLine } from "@remixicon/react";
 import { toast } from "sonner";
 import {
   generateSongList,
   getJobStatus,
+  getLatestJob,
   listPlaylist,
   matchSongList,
   startPlaylistConversion,
   startUrlConversion,
 } from "@/app/actions";
 import { InputScreen } from "@/components/curator/InputScreen";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { ListConfirmScreen } from "@/components/curator/ListConfirmScreen";
 import { ProgressScreen } from "@/components/curator/ProgressScreen";
 import type { JobStatus, Song } from "@/types/song";
@@ -43,6 +47,24 @@ export function CuratorApp() {
 
   // Progress-mode state.
   const [job, setJob] = useState<JobStatus | null>(null);
+
+  // The newest job the server remembers, found on page load. A page reload
+  // (or dev-server refresh) loses client state but not the server's job, so
+  // a running job is reopened and a finished one is offered as a banner.
+  const [lastJob, setLastJob] = useState<JobStatus | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void getLatestJob()
+      .then((latest) => {
+        if (cancelled || !latest) return;
+        if (latest.terminated) setLastJob(latest);
+        else setMode({ kind: "progress", jobId: latest.id });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (mode.kind !== "progress") {
@@ -178,6 +200,16 @@ export function CuratorApp() {
 
   const handleReset = useCallback(() => {
     setMode({ kind: "input" });
+    setLastJob(null);
+  }, []);
+
+  const handleRetryFailed = useCallback(async (failedSongs: Song[]) => {
+    const result = await startPlaylistConversion(failedSongs);
+    if (!result.ok) {
+      toast.error(result.reason === "busy" ? "이미 변환이 진행 중입니다" : "다시 받을 곡이 없습니다");
+      return;
+    }
+    setMode({ kind: "progress", jobId: result.jobId });
   }, []);
 
   if (mode.kind === "list") {
@@ -210,11 +242,31 @@ export function CuratorApp() {
         </div>
       );
     }
-    return <ProgressScreen job={job} onReset={handleReset} />;
+    return <ProgressScreen job={job} onReset={handleReset} onRetryFailed={handleRetryFailed} />;
   }
 
+  const lastDone = lastJob?.items.filter((it) => it.status === "done").length ?? 0;
+  const lastFailed = lastJob?.items.filter((it) => it.status === "failed").length ?? 0;
+
   return (
-    <InputScreen
+    <>
+      {lastJob && (
+        <div className="mx-auto max-w-2xl px-6 pt-6">
+          <Alert>
+            <RiHistoryLine />
+            <AlertTitle>지난 변환 결과</AlertTitle>
+            <AlertDescription>
+              {lastDone}곡 완료 · {lastFailed}곡 실패
+            </AlertDescription>
+            <AlertAction>
+              <Button size="sm" variant="outline" onClick={() => setMode({ kind: "progress", jobId: lastJob.id })}>
+                결과 보기
+              </Button>
+            </AlertAction>
+          </Alert>
+        </div>
+      )}
+      <InputScreen
       query={query}
       count={count}
       onQueryChange={setQuery}
@@ -230,5 +282,6 @@ export function CuratorApp() {
       matching={matching}
       errorMessage={listError}
     />
+    </>
   );
 }

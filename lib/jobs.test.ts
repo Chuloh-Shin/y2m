@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { _reset, createJob, getJob, getJobStatus, hasActiveJob, setItemStatus } from "./jobs";
+import { _reset, createJob, getJob, getJobStatus, getLatestJobId, hasActiveJob, setItemStatus } from "./jobs";
 import type { SongJobItem } from "@/types/song";
 
 function makeItem(over: Partial<SongJobItem> = {}): SongJobItem {
@@ -46,5 +46,13 @@ describe("jobs store", () => {
 
   it("getJob returns null for unknown id", () => {
     expect(getJob("nope")).toBeNull();
+  });
+
+  it("getLatestJobId is null with no jobs, then the newest job", () => {
+    expect(getLatestJobId()).toBeNull();
+    const first = createJob("playlist", [makeItem()]);
+    setItemStatus(first.id, 0, "failed");
+    const second = createJob("playlist", [makeItem()]);
+    expect(getLatestJobId()).toBe(second.id);
   });
 });

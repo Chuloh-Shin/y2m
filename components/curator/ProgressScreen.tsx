@@ -1,15 +1,17 @@
 "use client";
 
-import { RiArrowLeftLine } from "@remixicon/react";
+import { RiArrowLeftLine, RiRefreshLine } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { SongProgressCard } from "@/components/curator/SongProgressCard";
-import type { JobStatus } from "@/types/song";
+import type { JobStatus, Song } from "@/types/song";
 import { isTerminal } from "@/types/song";
 
 type Props = {
   job: JobStatus;
   onReset: () => void;
+  /** Start a new job with just these failed songs. Omit to hide the button. */
+  onRetryFailed?: (songs: Song[]) => void;
 };
 
 /** Folder part of a Windows or POSIX path. */
@@ -18,13 +20,17 @@ function folderOf(filePath: string): string {
   return i > 0 ? filePath.slice(0, i) : filePath;
 }
 
-export function ProgressScreen({ job, onReset }: Props) {
+export function ProgressScreen({ job, onReset, onRetryFailed }: Props) {
   const completed = job.items.filter((it) => it.status === "done").length;
   const failed = job.items.filter((it) => it.status === "failed").length;
   const inProgress = job.items.filter((it) => !isTerminal(it.status)).length;
   const total = job.items.length;
   const terminated = job.terminated;
   const percent = total === 0 ? 0 : Math.round(((completed + failed) / total) * 100);
+  // Failed songs that still have a video to retry, as plain songs for a new job.
+  const retryable: Song[] = job.items
+    .filter((it) => it.status === "failed" && it.youtubeUrl)
+    .map(({ title, artist, youtubeUrl, thumbnailUrl }) => ({ title, artist, youtubeUrl, thumbnailUrl }));
   // The folder comes from where the server actually copied each file, so it
   // follows DOWNLOAD_DIR and its date rollover (a job crossing it may use two).
   const savedDirs = [
@@ -62,10 +68,22 @@ export function ProgressScreen({ job, onReset }: Props) {
         ))}
       </ul>
 
-      <Button onClick={onReset} disabled={!terminated} variant={terminated ? "default" : "outline"}>
-        <RiArrowLeftLine data-icon="inline-start" />
-        새 입력으로
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {terminated && retryable.length > 0 && onRetryFailed && (
+          <Button onClick={() => onRetryFailed(retryable)}>
+            <RiRefreshLine data-icon="inline-start" />
+            실패한 {retryable.length}곡 다시 받기
+          </Button>
+        )}
+        <Button
+          onClick={onReset}
+          disabled={!terminated}
+          variant={terminated && retryable.length === 0 ? "default" : "outline"}
+        >
+          <RiArrowLeftLine data-icon="inline-start" />
+          새 입력으로
+        </Button>
+      </div>
     </div>
   );
 }

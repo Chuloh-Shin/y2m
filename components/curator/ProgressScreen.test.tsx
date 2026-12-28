@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ProgressScreen } from "./ProgressScreen";
 import type { JobStatus, SongJobItem, SongStatus } from "@/types/song";
@@ -119,5 +120,36 @@ describe("ProgressScreen", () => {
     );
     render(<ProgressScreen job={j} onReset={vi.fn()} />);
     expect(screen.getByText(/실패 — YouTube에서 못 찾음/)).toBeInTheDocument();
+  });
+
+  describe("retry failed songs", () => {
+    const finished = () =>
+      job(
+        [
+          makeItem("done", { title: "With", youtubeUrl: "https://yt/1" }),
+          makeItem("failed", { title: "BAD", artist: "ATEEZ", youtubeUrl: "https://yt/2", failureReason: "n challenge" }),
+          makeItem("failed", { title: "RUDE!", artist: "Hearts2Hearts", youtubeUrl: "https://yt/3" }),
+        ],
+        true,
+      );
+
+    it("offers 실패한 N곡 다시 받기 and passes only the failed songs", async () => {
+      const onRetryFailed = vi.fn();
+      render(<ProgressScreen job={finished()} onReset={vi.fn()} onRetryFailed={onRetryFailed} />);
+      await userEvent.setup().click(screen.getByRole("button", { name: "실패한 2곡 다시 받기" }));
+      expect(onRetryFailed).toHaveBeenCalledWith([
+        { title: "BAD", artist: "ATEEZ", youtubeUrl: "https://yt/2", thumbnailUrl: "" },
+        { title: "RUDE!", artist: "Hearts2Hearts", youtubeUrl: "https://yt/3", thumbnailUrl: "" },
+      ]);
+    });
+
+    it("hides the retry button while running or when nothing failed", () => {
+      const { rerender } = render(
+        <ProgressScreen job={job([makeItem("failed"), makeItem("downloading")], false)} onReset={vi.fn()} onRetryFailed={vi.fn()} />,
+      );
+      expect(screen.queryByRole("button", { name: /다시 받기/ })).not.toBeInTheDocument();
+      rerender(<ProgressScreen job={job([makeItem("done")], true)} onReset={vi.fn()} onRetryFailed={vi.fn()} />);
+      expect(screen.queryByRole("button", { name: /다시 받기/ })).not.toBeInTheDocument();
+    });
   });
 });

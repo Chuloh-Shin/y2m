@@ -8,6 +8,7 @@ import { resolveDownloadDir } from "@/lib/downloadDir";
 import {
   createJob,
   getJobStatus as getJobStatusFromStore,
+  getLatestJobId,
   hasActiveJob,
   setItemStatus,
   updateItem,
@@ -96,6 +97,12 @@ async function runUrlConversion(jobId: string, url: string) {
 
 export async function getJobStatus(jobId: string): Promise<JobStatus | null> {
   return getJobStatusFromStore(jobId);
+}
+
+/** Status of the newest job the server remembers (lost on server restart). */
+export async function getLatestJob(): Promise<JobStatus | null> {
+  const id = getLatestJobId();
+  return id ? getJobStatusFromStore(id) : null;
 }
 
 export async function startPlaylistConversion(

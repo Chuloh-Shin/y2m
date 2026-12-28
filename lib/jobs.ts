@@ -10,20 +10,10 @@ const store: Store = globalForJobs.__mp3JobsStore ?? { jobs: new Map(), activeJo
 globalForJobs.__mp3JobsStore = store;
 const jobs = store.jobs;
 
-// If dev server was killed mid-conversion, in-flight items stay non-terminal
-// on next start and block all future submissions. Sweep them on module load.
-if (store.activeJobId) {
-  const active = jobs.get(store.activeJobId);
-  if (active) {
-    for (const item of active.items) {
-      if (!isTerminal(item.status)) {
-        item.status = "failed";
-        item.failureReason = "서버 재시작으로 변환이 중단됨";
-      }
-    }
-  }
-  store.activeJobId = null;
-}
+// No sweep of in-flight items on module load: a real server restart starts
+// with an empty globalThis, so there is nothing to sweep, and a dev HMR
+// reload re-runs this module while the conversion loop is still running —
+// sweeping then marked live songs "failed".
 
 function newId(): string {
   return `job_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -56,6 +46,18 @@ export function createJob(mode: JobMode, items: SongJobItem[]): Job {
 
 export function getJob(id: string): Job | null {
   return jobs.get(id) ?? null;
+}
+
+/**
+ * The most recently created job, if the server still remembers one. Lets a
+ * reloaded page find its way back to a running job or its failures.
+ */
+export function getLatestJobId(): string | null {
+  let latest: Job | null = null;
+  for (const job of jobs.values()) {
+    if (!latest || job.createdAt >= latest.createdAt) latest = job;
+  }
+  return latest?.id ?? null;
 }
 
 export function getJobStatus(id: string): JobStatus | null {

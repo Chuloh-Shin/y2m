@@ -105,7 +105,8 @@ mp3는 **브라우저의 기본 다운로드 폴더**에 자동 저장됩니다.
 | `yt-dlp exited 1: WARNING: ffmpeg-location ... .e` | `.env.local`의 backslash가 escape됨 → forward slash로 |
 | `LLM 호출이 실패했습니다` | `GEMINI_API_KEY` 누락·만료·할당량 초과 |
 | 변환은 완료됐는데 mp3 다운로드가 안 일어남 | 브라우저의 자동 다운로드 차단 — 첫 다운로드 허용 후 이후 OK |
-| `이미 변환이 진행 중입니다`가 계속 뜸 | dev 서버를 변환 도중 죽인 적이 있음. 서버를 한 번 더 재시작하면 모듈 로드 시 자동 cleanup |
+| `이미 변환이 진행 중입니다`가 계속 뜸 | 이전 작업이 아직 돌고 있음. 페이지를 새로고침하면 진행 화면으로 돌아갑니다. 정말 멈췄다면 dev 서버를 재시작 (작업 기록은 메모리에만 있어 사라짐) |
+| 일부 곡만 `Error solving n challenge` 로 실패 | yt-dlp가 YouTube 변경을 못 따라감 → `winget upgrade yt-dlp.yt-dlp` (macOS·Linux: `yt-dlp -U`) 후 진행 화면의 `실패한 N곡 다시 받기` |
 | 첫 변환이 유난히 느림 | Next.js dev 첫 compile + yt-dlp 첫 호출. 두 번째부터 빠름 |
 | `Sign in to confirm you're not a bot` | YouTube 봇 차단. 빈도 높으면 `yt-dlp -U`로 self-update |
 
