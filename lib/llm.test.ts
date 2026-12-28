@@ -76,7 +76,7 @@ describe("pickChartEntries", () => {
     expect(pickChartEntries([1, 2, 3], chart, 2)).toHaveLength(2);
   });
 
-  it("caps each artist at 2 songs and keeps going to fill the list", () => {
+  it("caps each artist at MAX_PER_ARTIST (3) songs and keeps going to fill the list", () => {
     const albumDrop: ChartEntry[] = [
       { rank: 1, title: "With", artist: "RESCENE (리센느)" },
       { rank: 3, title: "백화요란", artist: "RESCENE (리센느)" },
@@ -87,8 +87,17 @@ describe("pickChartEntries", () => {
     expect(pickChartEntries([1, 3, 4, 7, 10], albumDrop, 5).map((s) => s.title)).toEqual([
       "With",
       "백화요란",
+      "Finest Thing",
       "체포하겠어",
     ]);
+  });
+
+  it("honours an explicit cap", () => {
+    const sameArtist: ChartEntry[] = [
+      { rank: 1, title: "A", artist: "X" },
+      { rank: 2, title: "B", artist: "x" },
+    ];
+    expect(pickChartEntries([1, 2], sameArtist, 5, 1).map((s) => s.title)).toEqual(["A"]);
   });
 
   it("returns [] for an empty or malformed selection", () => {

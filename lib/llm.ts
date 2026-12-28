@@ -78,7 +78,7 @@ export function filterRecent(
  * Most songs any one artist may contribute to a list. A fresh album puts
  * all its b-sides on the chart at once; without a cap one act fills the list.
  */
-export const MAX_PER_ARTIST = 2;
+export const MAX_PER_ARTIST = 3;
 
 /**
  * Map the ranks the model picked back onto real chart entries.
